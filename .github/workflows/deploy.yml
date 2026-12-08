@@ -1,0 +1,46 @@
+name: Build & Deploy TRMNL Screen
+
+on:
+  schedule:
+    - cron: '*/30 * * * *' # Runs every 30 minutes
+  workflow_dispatch: # Lets you click "Run workflow" manually anytime
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Capture E-Ink Screenshot
+        run: |
+          mkdir -p site/api
+          google-chrome --headless --no-sandbox --disable-gpu \
+            --window-size=1860,2480 --virtual-time-budget=5000 \
+            --screenshot=site/screen.png "file://$PWD/dashboard.html"
+
+      - name: Generate TRMNL Display JSON
+        run: |
+          TIMESTAMP=$(date +%s)
+          cat <<EOF > site/api/display
+          {
+            "status": 200,
+            "refresh_rate": 1800,
+            "image_url": "https://YOUR_USERNAME.github.io/YOUR_REPO/screen.png?t=$TIMESTAMP",
+            "filename": "screen-$TIMESTAMP.png"
+          }
+          EOF
+
+      - uses: actions/configure-pages@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'site'
+      - id: deployment
+        uses: actions/deploy-pages@v4
